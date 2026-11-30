@@ -31,6 +31,9 @@ button{font-family:inherit}
 @media(max-width:1100px){.row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.row2>.box:last-child{grid-column:1/-1}}
 @media(max-width:900px){.row2{grid-template-columns:1fr}.ng{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.ng{grid-template-columns:1fr}}
+.uso{margin:10px 0 4px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 16px;box-shadow:var(--sh)}.uh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}.uh b{color:var(--gd);font-size:14px}.un{font-size:12px;color:var(--mut)}.un.sim{background:var(--yb);color:#6b4e00;font-weight:800;padding:1px 10px;border-radius:99px}.uh button{margin-left:auto;background:none;border:0;color:var(--gd);font-weight:800;font-size:12px;text-decoration:underline;cursor:pointer}
+.ut{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.ut>div{padding:4px 0}.ut b{display:block;font-size:22px;color:var(--gd);line-height:1.1}.ut span{font-size:12px;color:var(--mut)}
+@media(max-width:700px){.ut{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .dot{width:11px;height:11px;border-radius:50%;background:#7cff9b;flex:none;animation:pulse 2s infinite}
 .live[data-s=stale] .dot,.mlive[data-s=stale] .dot{background:var(--y);animation:none}
 .live[data-s=sim] .dot,.mlive[data-s=sim] .dot{background:#cfd8d2;animation:none}
@@ -159,6 +162,7 @@ h1{font-size:25px}
 </div></header>
 <div class="wrap">
 <div class="lstrip"><div id="live" class="live" data-s="sim" role="status" aria-live="polite"><span class="dot"></span><div><b id="liveT">Conectando con datos en vivo…</b><span id="liveS"></span> <button id="refBtn" type="button">Actualizar ahora</button> · <button id="simBtn" type="button" hidden></button></div></div></div>
+<section class="uso" aria-label="Uso de la plataforma"><div class="uh"><b>Uso de la plataforma</b><span id="usoN" class="un">Conectando…</span><button id="usoB" type="button" hidden></button></div><div class="ut"><div><b id="u1">—</b><span>Visitas</span></div><div><b id="u2">—</b><span>Interacciones</span></div><div><b id="u3">—</b><span>Descargas</span></div><div><b id="u4">—</b><span>Evaluaciones de contenido</span></div><div><b id="u5">—</b><span>Simulaciones del agente</span></div></div></section>
 <section class="scn" aria-label="Escenarios para la demo"><h2>Escenarios para la demo</h2><div id="scn"></div></section>
 <div class="kpis" id="kpis"></div>
 <div id="tags" class="tags"></div>
@@ -497,4 +501,19 @@ $('exp').addEventListener('click',exportPNG);$('prt').addEventListener('click',(
 /* ---------- arranque ---------- */
 $('kpis').innerHTML=[0,1,2,3].map(i=>`<div class="box k"><b id="kv${i}">0</b><span id="kl${i}"></span></div>`).join('');
 update();loadLive();setInterval(()=>loadLive(),6e5);setInterval(setLive,6e4);
+/* ---------- uso de la plataforma: contadores anónimos con GoatCounter (sin cookies ni datos personales) ---------- */
+const GC_CODE=''; /* ← pega aquí tu código de GoatCounter, por ejemplo 'mibanco-fen' (ver LEEME) */
+function track(n,t){try{if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path:'ev/'+n,title:t||n,event:true,no_session:true})}catch(e){}}
+if(GC_CODE&&!/^(localhost|127\.)/.test(location.hostname)){const s=document.createElement('script');s.async=true;s.src='https://gc.zgo.at/count.js';s.dataset.goatcounter='https://'+GC_CODE+'.goatcounter.com/count';document.head.appendChild(s)}
+
+/* ---- KPI de uso ---- */
+const USO=[['u1','TOTAL'],['u2','ev/interaccion'],['u3','ev/descarga'],['u4','ev/evaluacion'],['u5','ev/simulacion']],USO_SIM=[1284,9730,312,186,428];let usoSim=!GC_CODE;
+async function gcCount(p){const alts=p==='TOTAL'?[p]:['/'+p,p];for(const a of alts){try{const r=await fetch('https://'+GC_CODE+'.goatcounter.com/counter/'+encodeURIComponent(a)+'.json',{cache:'no-store'});if(r.ok){const j=await r.json();return parseInt(String(j.count).replace(/[^\d]/g,''),10)||0}}catch(e){return null}}return 0}
+async function usoPaint(){const n=$('usoN'),b=$('usoB');b.hidden=!GC_CODE;
+if(usoSim){USO.forEach(([id],i)=>$(id).textContent=USO_SIM[i].toLocaleString('es-PE'));n.className='un sim';n.textContent='Ejemplo simulado'+(GC_CODE?'':' · el contador real se activa con GoatCounter (ver LEEME)');b.textContent='Ver datos reales';return}
+b.textContent='Ver ejemplo simulado';n.className='un';n.textContent='Leyendo contadores…';const v=await Promise.all(USO.map(u=>gcCount(u[1])));
+USO.forEach(([id],i)=>$(id).textContent=v[i]===null?'—':v[i].toLocaleString('es-PE'));n.textContent=v.every(x=>x===null)?'No se pudo leer el contador: revisa que esté activada la opción de contador público (ver LEEME)':'Datos reales, anónimos y sin cookies · se actualizan cada 4 h aprox.'}
+$('usoB').addEventListener('click',()=>{usoSim=!usoSim;usoPaint()});usoPaint();
+document.addEventListener('click',e=>{const t=e.target;if(t.closest('#exp,#prt')){track('descarga',t.closest('#exp')?'Exportar imagen':'Imprimir PDF');return}if(t.closest('#fp,.scn,#cards,.mapbar,#c,.tags,.nav,.nc,.nl,#fab'))track('interaccion','Clic')});
+document.addEventListener('change',e=>{if(e.target.closest('#fp'))track('interaccion','Filtro')});
 </script></body></html>

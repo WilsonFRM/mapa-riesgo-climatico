@@ -51,6 +51,7 @@ h2{font-size:17px;font-weight:800;margin:0 0 8px;color:var(--h)}
 .fl{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:800;margin:16px 0 7px;color:var(--h)}
 .fl:first-of-type{margin-top:4px}
 .fl button{background:none;border:0;color:var(--mut);font:600 11.5px "Nunito",system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:0}
+.fd{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;margin:0;padding:5px 10px;border:1px solid var(--bd);border-radius:999px;background:var(--card);color:var(--tx);font:700 12px "Nunito",system-ui,sans-serif;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
 .chip:hover{border-color:var(--g1)}.chip:active{transform:scale(.97)}
@@ -151,6 +152,13 @@ h1{font-size:25px}
 <div class="main">
 <div class="cA stack"><aside id="fp" class="box fp" aria-label="Filtros">
 <div class="fph"><b>Filtros</b><button id="fpx" type="button">Ver resultados</button></div>
+<div class="fl">Zona afectada por el FEN <button id="fenc" type="button">Limpiar</button></div>
+<div id="fens" class="chips" role="group" aria-label="Zona afectada por el FEN (varias)"></div>
+<details class="help" style="margin-top:6px"><summary>¿Qué dicen los informes ENFEN?</summary>
+<p><b>Informe técnico SENAMHI-ENFEN N°10-2026 (22 de noviembre):</b> El Niño costero en curso. Superávit de lluvias de más de 800 % en Tumbes, Piura y Lambayeque y de hasta 400 % en La Libertad; máximas de más de +5 °C en estaciones de la costa norte y central (La Cruz, Lambayeque, Trujillo, Huarmey, Campo de Marte, Cañete).</p>
+<p><b>Perspectiva dic 2026 a abr 2027:</b> el mar cálido (isotermas de 26 a 27 °C) se acercaría a la costa central desde diciembre y a la costa sur en verano, lo que podría favorecer superávits de lluvias (mayor incertidumbre a mayor plazo).</p>
+<p><b>Sierra y selva:</b> déficit de lluvias de 60 a 100 %.</p>
+<p>La asignación por departamento es una clasificación aproximada mía a partir de esos textos. Cajamarca, con lluvias mixtas en la sierra noroccidental, queda sin clasificar. Debe afinarse con los mapas de anomalías de SENAMHI.</p></details>
 <div class="fl">Tipo de peligro <button id="hzc" type="button">Limpiar</button></div>
 <div id="hzs" class="chips" role="group" aria-label="Tipo de peligro (varios)"></div>
 <div class="fl">Tipo de negocio <button id="bzc" type="button">Limpiar</button></div>
@@ -276,7 +284,9 @@ $('wgt').textContent=Math.round(WGT).toLocaleString('es-PE');
 const cv=$('c'),ctx=cv.getContext('2d');
 const BANDS=[{n:'Bajo',d:'menos de 30 %',t:.2},{n:'Medio',d:'30 a 60 %',t:.45},{n:'Alto',d:'60 % o más',t:.7}];
 const band=r=>r>=.6?2:r>=.3?1:0;
-const S={hz:new Set(),bz:new Set(),dep:new Set(),ins:'all',sv:'all',bd:new Set(),gasto:2500,meses:2};
+const FEN={norte:{n:'Lluvias en exceso · costa norte',s:'FEN · costa norte',c:'37,125,224',d:['Tumbes','Piura','Lambayeque','La Libertad']},vig:{n:'Vigilancia · costa central y sur',s:'FEN · costa central y sur',c:'106,76,226',d:['Áncash','Lima','Callao','Ica','Arequipa','Moquegua','Tacna']},seco:{n:'Déficit de lluvias · sierra y selva',s:'FEN · sierra y selva (seco)',c:'160,110,40',d:['Amazonas','San Martín','Loreto','Ucayali','Madre de Dios','Huánuco','Pasco','Junín','Huancavelica','Ayacucho','Apurímac','Cusco','Puno']}};
+const FENK=Object.keys(FEN);
+const S={fen:new Set(),hz:new Set(),bz:new Set(),dep:new Set(),ins:'all',sv:'all',bd:new Set(),gasto:2500,meses:2};
 const HL={lluvia:'Lluvias e inundaciones',huaico:'Huaicos y deslizamientos',helada:'Heladas y friaje',sequia:'Sequía'},liveOn=()=>SRC==='vivo'&&!!LIVE;
 const hzSel=()=>S.hz.size?[...S.hz].filter(k=>!(k==='sequia'&&liveOn())):(liveOn()?['lluvia','huaico','helada']:KEYS);
 const rk=c=>{let t=0;for(const k of hzSel())t=Math.max(t,c.R[k]||0);return t};
@@ -286,7 +296,11 @@ const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(),di=n=>DEP.
 const fmt=n=>Math.round(n).toLocaleString('es-PE'),money=n=>'S/ '+(n/1e6).toLocaleString('es-PE',{maximumFractionDigits:0})+' M',pct=n=>Math.round(n*100)+' %';
 const fm=(n,d=0)=>'S/ '+n.toLocaleString('es-PE',{maximumFractionDigits:d,minimumFractionDigits:0})+' M';
 const dom=c=>Object.keys(HN).reduce((a,k)=>(c.R[k]||0)>(c.R[a]||0)?k:a,'lluvia');
-const pass=c=>(!S.bz.size||S.bz.has(c.t))&&(!S.dep.size||S.dep.has(c.dep))&&(S.ins==='all'||(S.ins==='yes')===c.seg)&&(S.sv==='all'||(S.sv==='yes')===(c.ah>=thr()))&&(!S.bd.size||S.bd.has(band(c._r)));
+FENK.forEach(k=>FEN[k].i=FEN[k].d.map(di).filter(i=>i>=0));
+const fenSet=()=>{const s=new Set();S.fen.forEach(k=>FEN[k].i.forEach(i=>s.add(i)));return s};
+let FS=new Set();
+const depOk=c=>(!S.dep.size||S.dep.has(c.dep))&&(!S.fen.size||FS.has(c.dep));
+const pass=c=>(!S.bz.size||S.bz.has(c.t))&&depOk(c)&&(S.ins==='all'||(S.ins==='yes')===c.seg)&&(S.sv==='all'||(S.sv==='yes')===(c.ah>=thr()))&&(!S.bd.size||S.bd.has(band(c._r)));
 const sumC=a=>WGT*a.reduce((t,c)=>t+c.cr,0);
 let vis=[],hoverDep=-1,curScn=null,PAL={};
 function readPal(){const css=getComputedStyle(document.documentElement),g=n=>css.getPropertyValue(n).trim();PAL={map:g('--map'),mut:g('--mut'),ring:g('--ring'),dout:g('--dout'),y:g('--y'),g1:g('--g1'),TC:TYPES.map((_,i)=>g('--t'+i))}}
@@ -298,6 +312,7 @@ function tween(el,to,f){const from=el._v==null?0:el._v;el._v=to;const tk=el._tk=
 function bounds(g,D){g.beginPath();for(const r of D.p){r.forEach(([lo,la],i)=>{const[x,y]=px(lo,la);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath()}}
 function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle=PAL.map;ctx.fillRect(0,0,W,H);ctx.drawImage(heat(hzSel().join(',')),0,0);
 ctx.beginPath();for(const D of DEP)for(const r of D.p){r.forEach(([lo,la],i)=>{const[x,y]=px(lo,la);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath()}ctx.lineWidth=.7;ctx.strokeStyle=PAL.mut;ctx.stroke();
+S.fen.forEach(k=>{ctx.setLineDash([5,3]);FEN[k].i.forEach(i=>{bounds(ctx,DEP[i]);ctx.fillStyle='rgba('+FEN[k].c+',.13)';ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle='rgb('+FEN[k].c+')';ctx.stroke()});ctx.setLineDash([])});
 S.dep.forEach(i=>{bounds(ctx,DEP[i]);ctx.fillStyle='rgba(255,194,14,.22)';ctx.fill();ctx.lineWidth=2.4;ctx.strokeStyle=PAL.ring;ctx.stroke()});
 if(hoverDep>=0&&!S.dep.has(hoverDep)){bounds(ctx,DEP[hoverDep]);ctx.lineWidth=2;ctx.strokeStyle=PAL.g1;ctx.stroke()}
 const e=1-(1-anim)**3;ctx.globalAlpha=Math.max(.05,e);
@@ -307,26 +322,26 @@ if(!vis.length){ctx.fillStyle=PAL.mut;ctx.font='700 15px Nunito,system-ui,sans-s
 /* ---------- cálculos ---------- */
 function impacto(){const dm=+$('dm').value,ef=+$('ef').value/100,pf=+$('pf').value;
 $('dmv').textContent=dm+' pp';$('efv').textContent=Math.round(ef*100)+' %';$('pfv').textContent='S/ '+pf.toFixed(1);
-const E=CL.filter(c=>(!S.bz.size||S.bz.has(c.t))&&(!S.dep.size||S.dep.has(c.dep))&&c._r>=.6),sin=E.filter(c=>!c.seg),con=E.filter(c=>c.seg),cs=sumC(sin)/1e6,cc=sumC(con)/1e6,dsin=dm/100,dcon=dsin*(1-ef);
+const E=CL.filter(c=>(!S.bz.size||S.bz.has(c.t))&&depOk(c)&&c._r>=.6),sin=E.filter(c=>!c.seg),con=E.filter(c=>c.seg),cs=sumC(sin)/1e6,cc=sumC(con)/1e6,dsin=dm/100,dcon=dsin*(1-ef);
 const prov=(cs*dsin+cc*dcon)*pf,evit=cs*(dsin-dcon)*pf,pp=100*prov/REAL.cartera;
 $('impo').innerHTML=[['Cartera en zona de riesgo alto',fm(cs+cc),Math.round(100*(cs+cc)/REAL.cartera)+' % de la cartera total (S/ 13,475 M)'],
 ['Provisión adicional estimada',fm(prov),Math.round(100*prov/550.1)+' % de la utilidad neta 2025 (S/ 550.1 M)'],
 ['Costo de riesgo resultante',(4.1+pp).toFixed(1)+' %','+'+pp.toFixed(1)+' pp sobre el 4.1 % de 2025'],
 ['Provisión evitable con seguro',fm(evit),'si los '+fmt(sin.length*WGT)+' clientes expuestos sin seguro lo contrataran']
 ].map(([a,b,c])=>`<tr><td>${a}<br><span class="sub" style="font-size:11.5px">${c}</span></td><td class="n"><b>${b}</b></td></tr>`).join('')}
-function porTipo(){const E=CL.filter(c=>!S.dep.size||S.dep.has(c.dep)),rows=TYPES.map((T,i)=>{const all=E.filter(c=>c.t===i),ex=all.filter(c=>c._r>=.6);return{i,n:Math.round(ex.length*WGT),cart:sumC(ex)/1e6,tot:sumC(all)/1e6}}).sort((a,b)=>b.cart-a.cart),mx=Math.max(1,...rows.map(r=>r.cart));
+function porTipo(){const E=CL.filter(depOk),rows=TYPES.map((T,i)=>{const all=E.filter(c=>c.t===i),ex=all.filter(c=>c._r>=.6);return{i,n:Math.round(ex.length*WGT),cart:sumC(ex)/1e6,tot:sumC(all)/1e6}}).sort((a,b)=>b.cart-a.cart),mx=Math.max(1,...rows.map(r=>r.cart));
 $('tipos').innerHTML=rows.map(r=>`<tr><td><span class="sw">${svgMark(r.i)}</span>${TYPES[r.i].n}</td><td class="n">${fmt(r.n)}</td><td><b>${fm(r.cart)}</b><i class="pb" style="width:${Math.round(100*r.cart/mx)}%;background:var(--t${r.i})"></i></td><td class="n">${r.tot?Math.round(100*r.cart/r.tot):0} %</td></tr>`).join('')}
 let lastKey='';
 function typeLabel(){const n=S.bz.size;return n===0?'todos los negocios':n===1?TYPES[[...S.bz][0]].n:n===2?[...S.bz].map(i=>TYPES[i].n).join(' + '):n+' tipos de negocio'}
 function cardData(d,dm,ef,pf,T){const all=CL.filter(c=>c.dep===d);if(!all.length)return null;const A=all.filter(c=>!S.bz.size||S.bz.has(c.t)),ex=A.filter(c=>c._r>=.6),tot=sumC(A),exc=sumC(ex),sin=sumC(ex.filter(c=>!c.seg)),con=sumC(ex.filter(c=>c.seg)),prov=(sin*dm+con*dm*(1-ef))*pf;
 const byT=TYPES.map((_,i)=>sumC(all.filter(c=>c.t===i))),tt=byT.reduce((a,b)=>a+b,0),top=byT.indexOf(Math.max(...byT));
 return{d,n:A.length,nAll:all.length,tot,exc,prov,top,topP:byT[top]/tt,pc:A.length/all.length,ins:A.length?A.filter(c=>c.seg).length/A.length:0,sv:A.length?A.filter(c=>c.ah>=T).length/A.length:0}}
-function cards(){const dm=+$('dm').value/100,ef=+$('ef').value/100,pf=+$('pf').value,T=thr();let ds=[...S.dep],auto=!ds.length;
-let L=(auto?DEP.map((_,i)=>i):ds).map(d=>cardData(d,dm,ef,pf,T)).filter(Boolean);
+function cards(){const dm=+$('dm').value/100,ef=+$('ef').value/100,pf=+$('pf').value,T=thr();let ds=[...S.dep].filter(d=>!S.fen.size||FS.has(d)),auto=!ds.length;
+let L=(auto?DEP.map((_,i)=>i).filter(i=>!S.fen.size||FS.has(i)):ds).map(d=>cardData(d,dm,ef,pf,T)).filter(Boolean);
 if(auto)L=L.sort((a,b)=>b.exc-a.exc).slice(0,3);
 const key=(auto?'a':'s')+L.map(x=>x.d).join()+'|'+[...S.bz].join(),still=key===lastKey?' still':'';lastKey=key;
 const lb=typeLabel(),one=S.bz.size===1;
-$('detN').textContent=(auto?'Se muestran los 3 departamentos con más cartera expuesta. Haz clic en el mapa o usa el filtro para elegir otros. ':'Alineado con el tipo de negocio elegido: '+lb+'. ')+'Peligro: '+hzLabel()+'.';
+$('detN').textContent=(auto?'Se muestran los 3 departamentos con más cartera expuesta'+(S.fen.size?' dentro de la zona FEN elegida':'')+'. Haz clic en el mapa o usa el filtro para elegir otros. ':'Alineado con el tipo de negocio elegido: '+lb+'. ')+'Peligro: '+hzLabel()+'.';
 $('cards').innerHTML=L.map(x=>{if(!x.n)return`<article class="dc${still}"><h3>${DEP[x.d].n}<span>${lb}</span></h3><p class="sub" style="margin:0;font-size:13px">No hay clientes simulados de este tipo en este departamento.</p></article>`;
 const ep=x.exc/x.tot,pp=x.prov/x.tot*1e2,pm=x.prov/1e6;
 return`<article class="dc${still}"><h3>${DEP[x.d].n}<span>${lb}</span></h3><div class="mg">
@@ -337,7 +352,7 @@ return`<article class="dc${still}"><h3>${DEP[x.d].n}<span>${lb}</span></h3><div 
 <div class="m"><span>Con seguro multirriesgo${one?' (de los clientes '+TYPES[[...S.bz][0]].n.toLowerCase()+')':''}</span><b>${pct(x.ins)}</b></div>
 <div class="m"><span>Con ahorro de emergencia (≥ S/ ${fmt(T)})</span><b>${pct(x.sv)}</b></div></div></article>`}).join('')}
 /* ---------- actualización general ---------- */
-function update(){readPal();CL.forEach(c=>c._r=rk(c));vis=CL.filter(pass);const T=thr();
+function update(){readPal();FS=fenSet();CL.forEach(c=>c._r=rk(c));vis=CL.filter(pass);const T=thr();
 $('gsv').textContent='S/ '+fmt(S.gasto);$('mmv').textContent=S.meses+(S.meses===1?' mes':' meses');$('thrT').textContent='Umbral: S/ '+fmt(T)+' ('+S.meses+(S.meses===1?' mes':' meses')+' × S/ '+fmt(S.gasto)+')';
 const ex=vis.filter(c=>c._r>=.6),KV=[vis.length*WGT,sumC(ex),vis.length?vis.filter(c=>c.seg).length/vis.length:0,vis.length?vis.filter(c=>c.ah>=T).length/vis.length:0];
 ['clientes en pantalla','cartera en zona de riesgo alto','con seguro multirriesgo','con ahorro de emergencia (≥ S/ '+fmt(T)+')'].forEach((l,i)=>$('kl'+i).textContent=l);
@@ -351,11 +366,12 @@ const A=ex.filter(G[0][1]);let ti=0,hz='lluvia';if(A.length){const cn={},ch={};A
 $('msg').textContent=A.length?`Mensaje preventivo del agente de WhatsApp para ${fmt(A.length*WGT)} clientes prioritarios. Ejemplo para un negocio de ${TYPES[ti].n.toLowerCase()}: «Hola, ${AV[hz]}. ${TIP[ti]} ¿Quieres que un asesor te llame?»`:'';
 impacto();porTipo();cards();syncUI();kick()}
 /* ---------- interfaz ---------- */
-function tagsUI(){const T=[];S.hz.forEach(k=>T.push([HL[k],()=>S.hz.delete(k)]));S.bz.forEach(i=>T.push([TYPES[i].n,()=>S.bz.delete(i)]));S.dep.forEach(i=>T.push([DEP[i].n,()=>S.dep.delete(i)]));S.bd.forEach(i=>T.push(['Riesgo '+BANDS[i].n.toLowerCase(),()=>S.bd.delete(i)]));
+function tagsUI(){const T=[];S.fen.forEach(k=>T.push([FEN[k].s,()=>S.fen.delete(k)]));S.hz.forEach(k=>T.push([HL[k],()=>S.hz.delete(k)]));S.bz.forEach(i=>T.push([TYPES[i].n,()=>S.bz.delete(i)]));S.dep.forEach(i=>T.push([DEP[i].n,()=>S.dep.delete(i)]));S.bd.forEach(i=>T.push(['Riesgo '+BANDS[i].n.toLowerCase(),()=>S.bd.delete(i)]));
 if(S.ins!=='all')T.push([S.ins==='yes'?'Con seguro multirriesgo':'Sin seguro multirriesgo',()=>S.ins='all']);if(S.sv!=='all')T.push([S.sv==='yes'?'Con ahorro de emergencia':'Sin ahorro de emergencia',()=>S.sv='all']);
 tagsUI.fn=T.map(t=>t[1]);$('tags').innerHTML=T.length?T.map((t,i)=>`<button type="button" class="tg" data-i="${i}" aria-label="Quitar filtro ${t[0]}">${t[0]} <span aria-hidden="true">×</span></button>`).join('')+'<button type="button" class="tg clr" id="clr">Limpiar todo</button>':'<span class="sub">Sin filtros: se muestra toda la cartera de crédito.</span>';
 $('fab').textContent='Filtros'+(T.length?' ('+T.length+')':'')}
 function syncUI(){
+document.querySelectorAll('#fens .chip').forEach(b=>b.setAttribute('aria-pressed',String(S.fen.has(b.dataset.k))));
 document.querySelectorAll('#hzs .chip').forEach(b=>{const k=b.dataset.k,off=k==='sequia'&&liveOn();b.setAttribute('aria-pressed',String(S.hz.has(k)&&!off));b.disabled=off;b.style.opacity=off?.45:'';b.title=off?'Sin dato en tiempo real: disponible solo en el escenario simulado':''});
 document.querySelectorAll('#bzs .chip').forEach(b=>b.setAttribute('aria-pressed',String(S.bz.has(+b.dataset.i))));
 document.querySelectorAll('#bds .chip').forEach(b=>b.setAttribute('aria-pressed',String(S.bd.has(+b.dataset.i))));
@@ -367,6 +383,9 @@ $('gs').value=S.gasto;$('mm').value=S.meses;
 document.querySelectorAll('#scn .sc').forEach((b,i)=>b.setAttribute('aria-pressed',String(curScn===i)));
 tagsUI()}
 const change=fn=>{curScn=null;fn();update()};
+$('fens').innerHTML=FENK.map(k=>`<button type="button" class="chip" data-k="${k}" aria-pressed="false"><i class="fd" style="background:rgb(${FEN[k].c})"></i><span>${FEN[k].n}</span></button>`).join('');
+$('fens').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)change(()=>tog(S.fen,b.dataset.k))});
+$('fenc').addEventListener('click',()=>change(()=>S.fen.clear()));
 $('hzs').innerHTML=KEYS.map(k=>`<button type="button" class="chip" data-k="${k}" aria-pressed="false"><span>${HL[k]}</span></button>`).join('');
 $('hzs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b&&!b.disabled)change(()=>tog(S.hz,b.dataset.k))});
 $('hzc').addEventListener('click',()=>change(()=>S.hz.clear()));
@@ -389,11 +408,11 @@ $('bzc').addEventListener('click',()=>change(()=>S.bz.clear()));$('dpc').addEven
 $('gs').addEventListener('input',()=>change(()=>S.gasto=+$('gs').value));$('mm').addEventListener('input',()=>change(()=>S.meses=+$('mm').value));
 ['dm','ef','pf'].forEach(i=>$(i).addEventListener('input',update));
 $('tags').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='clr')return change(reset);const f=tagsUI.fn[+b.dataset.i];if(f)change(f)});
-function reset(){S.hz.clear();S.bz.clear();S.dep.clear();S.bd.clear();S.ins='all';S.sv='all'}
+function reset(){S.fen.clear();S.hz.clear();S.bz.clear();S.dep.clear();S.bd.clear();S.ins='all';S.sv='all'}
 /* escenarios de un clic */
 const SCN=[
 {n:'Prioridad 1',d:'Expuestos, sin seguro y sin ahorro de emergencia',f:()=>{S.ins='no';S.sv='no';S.bd=new Set([2])}},
-{n:'Costa norte · comercio',d:'Tumbes, Piura, Lambayeque y La Libertad',f:()=>{S.bz=new Set([0]);S.dep=new Set(['Tumbes','Piura','Lambayeque','La Libertad'].map(di).filter(i=>i>=0))}},
+{n:'FEN costa norte · comercio',d:'Zona FEN con lluvias en exceso, negocios de comercio',f:()=>{S.fen=new Set(['norte']);S.hz=new Set(['lluvia']);S.bz=new Set([0])}},
 {n:'Agro sin seguro',d:'Riesgo medio o alto',f:()=>{S.bz=new Set([5]);S.ins='no';S.bd=new Set([1,2])}},
 {n:'Oportunidad multirriesgo',d:'Expuestos sin seguro, pero con ahorro para pagar la prima',f:()=>{S.ins='no';S.sv='yes';S.bd=new Set([2])}},
 {n:'Toda la cartera',d:'Quitar todos los filtros',f:()=>{}}];
@@ -409,7 +428,7 @@ const depAt=(x,y)=>locate(LON0+x/SX,LAT0-y/SY);
 function hover(e){const[x,y]=pt(e),dp=depAt(x,y);if(dp!==hoverDep){hoverDep=dp;draw()}cv.style.cursor=dp>=0?'pointer':'default';
 if(dp<0){tip.style.display='none';return}
 const q=cardData(dp,+$('dm').value/100,+$('ef').value/100,+$('pf').value,thr()),lb=typeLabel();
-tip.innerHTML=`<b>${DEP[dp].n}</b> <span style="color:var(--mut)">· ${lb}</span><br><span style="color:var(--mut)">Peligro: ${hzLabel()}</span><br>`+(q&&q.n?`Clientes: ≈ ${fmt(q.n*WGT)} (${pct(q.pc)} del dpto.)<br>Cartera expuesta: <b>${pct(q.exc/q.tot)}</b> · ${fm(q.exc/1e6)}<br>Provisión estimada: ${(q.prov/q.tot*100).toFixed(1)} %<br>Negocio principal: ${TYPES[q.top].n}<br>Con seguro multirriesgo: ${pct(q.ins)}<br>Con ahorro de emergencia: ${pct(q.sv)}`:'Sin clientes simulados de este tipo aquí.')+`<br><i>Clic para ${S.dep.has(dp)?'quitar de':'agregar a'} la selección</i>`;
+tip.innerHTML=`<b>${DEP[dp].n}</b> <span style="color:var(--mut)">· ${lb}</span><br><span style="color:var(--mut)">Peligro: ${hzLabel()}</span><br>${FENK.filter(k=>FEN[k].i.includes(dp)).map(k=>`<span style="color:rgb(${FEN[k].c});font-weight:800">${FEN[k].s}</span><br>`).join('')}`+(q&&q.n?`Clientes: ≈ ${fmt(q.n*WGT)} (${pct(q.pc)} del dpto.)<br>Cartera expuesta: <b>${pct(q.exc/q.tot)}</b> · ${fm(q.exc/1e6)}<br>Provisión estimada: ${(q.prov/q.tot*100).toFixed(1)} %<br>Negocio principal: ${TYPES[q.top].n}<br>Con seguro multirriesgo: ${pct(q.ins)}<br>Con ahorro de emergencia: ${pct(q.sv)}`:'Sin clientes simulados de este tipo aquí.')+`<br><i>Clic para ${S.dep.has(dp)?'quitar de':'agregar a'} la selección</i>`;
 tip.style.display='block';const pr=cv.parentElement.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(e.clientX-pr.left+12,pr.width-236))+'px';tip.style.top=(e.clientY-pr.top+12)+'px'}
 cv.addEventListener('pointermove',hover);cv.addEventListener('pointerdown',hover);
 cv.addEventListener('pointerleave',()=>{tip.style.display='none';if(hoverDep>=0){hoverDep=-1;draw()}});

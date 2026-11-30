@@ -1,7 +1,7 @@
 name: Actualizar riesgo climático
 on:
   schedule:
-    - cron: "0 */3 * * *"   # cada 3 horas
+    - cron: "17 */2 * * *"   # cada 3 horas
   workflow_dispatch:         # permite ejecutarlo a mano
 permissions:
   contents: write

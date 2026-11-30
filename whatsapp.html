@@ -104,6 +104,7 @@ footer{margin-top:18px;font-size:12px;color:var(--mut);border-top:1px solid var(
 .plan{margin:6px 0 0;padding-left:20px;font-size:13px}.plan li{margin:4px 0}
 .ab{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.ab .go{width:auto;padding:8px 16px;margin:0}
 .score{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}.score span{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--bd)}
+.yrow{display:flex;gap:8px}.yrow input{flex:1;min-width:0}.yrow .go{width:auto;margin:0;padding:8px 16px;flex:none}
 </style></head>
 <body>
 <header class="hero"><div class="in">
@@ -143,6 +144,10 @@ footer{margin-top:18px;font-size:12px;color:var(--mut);border-top:1px solid var(
 <input id="mf" type="file" accept="image/*,video/*" hidden>
 <div class="chips" style="margin-top:8px"><button class="chip" id="exV" type="button">Ejemplo: video de prevención</button><button class="chip" id="exI1" type="button">Ejemplo: infografía clara</button><button class="chip" id="exI2" type="button">Ejemplo: infografía con fallas</button></div>
 <div id="prev" class="prev" hidden></div>
+<label class="f" for="yt">…o pega un enlace de YouTube</label><div class="yrow"><input id="yt" type="url" placeholder="https://www.youtube.com/watch?v=…" inputmode="url"><button id="ytb" class="go sec" type="button">Cargar enlace</button></div>
+<div id="ytinfo" class="prev" hidden></div>
+<details class="note small" style="margin-top:8px"><summary><b>¿Qué se puede medir con un enlace?</b></summary><p style="margin:6px 0">YouTube no deja que una página lea las imágenes ni baje el video. Desde un enlace se muestra el video, se lee el título y la duración, y se evalúa el <b>texto</b> que pegues (la transcripción). El tamaño de letra, el contraste y los destellos solo se miden subiendo el archivo: si el canal es tuyo, descárgalo desde YouTube Studio.</p><p style="margin:6px 0"><b>Cómo copiar la transcripción:</b> abre el video en YouTube, pulsa “…más” bajo el video, elige “Mostrar transcripción”, selecciona el texto, cópialo y pégalo en el cuadro “Texto del material”.</p></details>
+<label class="chk"><input id="ytcc" type="checkbox"> Confirmo que el video tiene subtítulos en español (botón CC) (solo enlaces)</label>
 <div class="row"><div><label class="f" for="vdp">Público: departamento</label><select id="vdp"></select></div><div><label class="f" for="adg">Acceso digital del público</label><select id="adg"><option value="basico">Básico: solo WhatsApp</option><option value="medio">Medio</option><option value="alto">Alto</option></select></div></div>
 <label class="chk"><input id="vna" type="checkbox"> Tiene narración o audio con información (solo video)</label>
 <label class="chk"><input id="vqu" type="checkbox"> Incluye versión en quechua validada por un hablante nativo</label>
@@ -328,7 +333,7 @@ function criteria(M){const R=[],add=(g,n,st,val,fix,tag)=>R.push({g,n,st,val,fix
 const wordsAll=(T.match(/[A-Za-zÁÉÍÓÚáéíóúÑñ]+/g)||[]);
 /* A. Lectura y lenguaje sencillo */
 const G1='Lectura y lenguaje sencillo';
-if(!has)add(G1,'Se pudo leer el texto del material','bad','No se encontró texto','Escribe o pega el texto en el cuadro y vuelve a evaluar.');
+if(!has)add(G1,M.kind==='youtube'?'Transcripción del video':'Se pudo leer el texto del material',M.kind==='youtube'?'pend':'bad',M.kind==='youtube'?'Falta la transcripción: sin ella no se puede evaluar el lenguaje':'No se encontró texto',M.kind==='youtube'?'Pega la transcripción del video en el cuadro de texto (mira “Cómo copiar la transcripción”).':'Escribe o pega el texto en el cuadro y vuelve a evaluar.',M.kind==='youtube'?'p':'m');
 else{
 add(G1,'Lenguaje claro (índice INFLESZ)',ts.inf>=65?'ok':ts.inf>=55?'warn':'bad',Math.round(ts.inf)+' · '+inflesz(ts.inf)+' (meta: 65 o más)','Usa palabras cortas y de uso diario; evita frases con muchas subordinadas.','e');
 add(G1,'Frases cortas',ts.maxW<=12?'ok':ts.maxW<=18?'warn':'bad','La frase más larga tiene '+ts.maxW+' palabras (meta: 12 o menos)','Divide las frases largas en dos o tres.','m');
@@ -342,7 +347,8 @@ const pe=[hz,neg,act>=2].filter(Boolean).length;add(G2,'Pertinencia: riesgo + ne
 add(G2,'Ejemplos didácticos y acciones concretas',act>=3&&obj>=2?'ok':act>=1&&obj>=1?'warn':'bad',act+' acciones concretas y '+obj+' objetos cotidianos mencionados','Usa ejemplos del día a día: “Sube tu mercadería del piso”, “guarda tus documentos en una bolsa”.','e');
 const last=T.trim().replace(/\s+/g,' ').slice(-130);add(G2,'Llamado a la acción claro',/escrib|llam|habl|contact|pide|solicit|acércate|visita|consulta/i.test(last)?'ok':'warn',/escrib|llam|habl|contact|pide|solicit|acércate|visita|consulta/i.test(last)?'El final dice qué hacer':'El final no dice qué hacer','Termina con un paso simple: “Escribe PROTEGER a este WhatsApp”.','e');
 const maxW=M.kind==='video'?Math.round(wordsAll.length/Math.max(1,M.scenesN)):wordsAll.length;
-add(G2,M.kind==='video'?'Una idea por escena':'Cantidad de información',M.kind==='video'?(maxW<=14?'ok':maxW<=22?'warn':'bad'):(wordsAll.length<=80?'ok':wordsAll.length<=130?'warn':'bad'),M.kind==='video'?maxW+' palabras por escena (meta: 14 o menos)':wordsAll.length+' palabras (meta: 80 o menos)','Una sola idea principal. Pasa lo demás a otra pieza.','m');
+if(M.kind==='youtube'&&M.dur){const wps=wordsAll.length/M.dur;add(G2,'Ritmo de la narración',wps<=2.2?'ok':wps<=3?'warn':'bad',wps.toFixed(1)+' palabras por segundo (meta: 2.2 o menos)','Habla más despacio o reduce el texto: quien lee poco necesita tiempo.','e')}
+else add(G2,M.kind==='video'?'Una idea por escena':'Cantidad de información',M.kind==='video'?(maxW<=14?'ok':maxW<=22?'warn':'bad'):(M.kind==='youtube'?(wordsAll.length<=150?'ok':wordsAll.length<=250?'warn':'bad'):(wordsAll.length<=80?'ok':wordsAll.length<=130?'warn':'bad')),M.kind==='video'?maxW+' palabras por escena (meta: 14 o menos)':wordsAll.length+' palabras (meta: '+(M.kind==='youtube'?'150':'80')+' o menos)','Una sola idea principal. Pasa lo demás a otra pieza.','m');
 const rj=/garantiz|100 ?%|cubre todo|sin riesgo|siempre te|nunca pierdes|seguro de que/i.test(T);add(G2,'No promete lo que no puede cumplir',rj?'bad':'ok',rj?'Hay promesas absolutas':'Sin promesas absolutas','Usa “puede ayudarte” y aclara condiciones del seguro.','m');
 const al=/cat[aá]strofe|desastre|tragedia|p[eé]rdida total|perder[aá]s todo|todo lo perder/i.test(T);add(G2,'Tono sin alarmismo',al?'warn':'ok',al?'Hay palabras alarmistas':'Tono tranquilo','Explica qué hacer en lugar de asustar.','m')}
 /* C. Accesibilidad visual */
@@ -353,6 +359,11 @@ const cw=M.con.length?pctl(M.con,.15):null;if(cw!==null)add(G3,'Contraste del te
 add(G3,'Texto no satura la imagen',M.cover<=30?'ok':M.cover<=45?'warn':'bad',M.cover.toFixed(0)+' % del área tiene texto (meta: 30 % o menos)','Deja espacio en blanco y reparte el texto en varias pantallas.','m');
 add(G3,'Apoyo visual (dibujos, íconos, formas)',M.vis>=12?'ok':M.vis>=5?'warn':'bad',M.vis.toFixed(0)+' % de la parte sin texto tiene imágenes (estimado)','Agrega un dibujo o ícono por idea: ayuda a quien lee poco o con dificultad.','e')}
 if(M.kind==='video'){add(G3,'Sin destellos peligrosos',M.maxFl<=3?'ok':'bad',M.maxFl<=3?'Hasta '+M.maxFl.toFixed(1)+' cambios bruscos por segundo (límite: 3)':'Hay '+M.maxFl.toFixed(1)+' destellos por segundo','Elimina los parpadeos (WCAG 2.3.1).','m')}
+if(M.kind==='youtube'){add(G3,'Letra, contraste y destellos','pend','No se pueden medir desde un enlace: YouTube no permite leer las imágenes del video','Sube el archivo del video. Si el canal es tuyo, descárgalo desde YouTube Studio.','p');
+const G4y='Subtítulos y audio';add(G4y,'Subtítulos presentes',M.cc?'ok':'warn',M.cc?'Confirmado por ti: el video tiene subtítulos':'No confirmado: marca la casilla si activaste los subtítulos (botón CC) y los viste','Agrega subtítulos en español y revísalos en el reproductor.','m');
+add(G4y,'Se entiende sin sonido',M.na&&!M.cc?'bad':'ok',M.na?(M.cc?'Tiene audio y subtítulos':'Tiene audio sin subtítulos'):'Se entiende sin sonido','Quien no puede oír debe recibir el mensaje completo.','m');
+const G5y='Formato y datos móviles';add(G5y,'Duración',M.dur?(M.dur<=45?'ok':M.dur<=60?'warn':'bad'):'pend',M.dur?Math.round(M.dur)+' s (meta: 45 o menos)':'No se pudo leer la duración desde el enlace',M.dur?'Recorta el contenido.':'','m');
+add(G5y,'Formato vertical',M.vert===true?'ok':M.vert===false?'warn':'pend',M.vert===true?'Vertical (Shorts)':M.vert===false?'Horizontal: se ve pequeño en el celular':'No se pudo determinar',M.vert===null?'':'Para WhatsApp, usa 9:16.','m')}
 /* D. Subtítulos y audio (video) */
 if(M.kind==='video'){const G4='Subtítulos y audio';
 const withText=M.frames.filter(f=>f.lines&&f.lines.length).length,n=M.frames.filter(f=>f.lines).length||1,cues=M.cues;
@@ -367,12 +378,12 @@ const G5='Formato y datos móviles';
 if(M.kind==='video'){add(G5,'Duración',M.dur<=45?'ok':M.dur<=60?'warn':'bad',Math.round(M.dur)+' s (meta: 45 o menos)','Recorta el contenido.','m');
 add(G5,'Peso del archivo',M.mb<=3?'ok':M.mb<=8?'warn':'bad',M.mb.toFixed(1)+' MB (meta: 3 o menos; WhatsApp admite hasta 16 MB)','Comprime el video: mucha gente tiene poco saldo de datos.','m');
 add(G5,'Formato vertical',M.h>=M.w*1.5?'ok':'warn',M.w+' × '+M.h,'Usa 9:16 para verlo completo sin girar el celular.','m')}
-else{add(G5,'Peso del archivo',M.mb<=1?'ok':M.mb<=3?'warn':'bad',M.mb.toFixed(2)+' MB (meta: 1 o menos)','Reduce el tamaño de la imagen.','m');
+else if(M.kind!=='youtube'){add(G5,'Peso del archivo',M.mb<=1?'ok':M.mb<=3?'warn':'bad',M.mb.toFixed(2)+' MB (meta: 1 o menos)','Reduce el tamaño de la imagen.','m');
 add(G5,'Proporción para celular',M.h>=M.w*.9?'ok':'warn',M.w+' × '+M.h,'Una imagen vertical o cuadrada se lee mejor en el celular.','m')}
 /* F. Inclusión e idioma */
 const G6='Inclusión e idioma';
 const q=QUECHUA.includes(M.dep);add(G6,'Idioma del público',!q?'ok':M.qu?'ok':'pend',!q?'Español. En '+M.dep+' no se identifica necesidad prioritaria de otra lengua (Censo 2017); confirmar con el asesor local':(M.qu?'Incluye quechua validado':'Se requiere versión en quechua: en '+M.dep+' más de la mitad de la población aprendió una lengua indígena (Censo 2017, INEI)'),M.dep==='Puno'?'En Puno también hay hablantes de aimara. Pide versión validada por hablante nativo.':'Pide la versión en quechua y su validación por un hablante nativo.','m');
-if(M.adg==='basico')add(G6,'Adecuado para acceso digital básico',(M.kind==='video'?M.mb<=3:M.mb<=1)&&(!has||ts.inf>=65)?'ok':'warn','Se evalúa con peso liviano, lenguaje claro y sin enlaces','Con acceso básico: piezas livianas, texto corto, sin enlaces y con opción de llamada.','e');
+if(M.adg==='basico'&&M.kind==='youtube')add(G6,'Adecuado para acceso digital básico','warn','Un enlace a YouTube obliga a abrir otra aplicación y gastar datos','Para acceso básico, envía el video como archivo liviano (menos de 3 MB) dentro del mismo chat.','e');else if(M.adg==='basico')add(G6,'Adecuado para acceso digital básico',(M.kind==='video'?M.mb<=3:M.mb<=1)&&(!has||ts.inf>=65)?'ok':'warn','Se evalúa con peso liviano, lenguaje claro y sin enlaces','Con acceso básico: piezas livianas, texto corto, sin enlaces y con opción de llamada.','e');
 add(G6,'Prueba con clientes reales (3–5 personas de acceso básico)','pend','Pendiente: solo una persona puede confirmarlo','Muestra el material a 3–5 clientes y pregunta qué entendieron y qué harían.','p');
 add(G6,'Pertinencia cultural y revisión final','pend','Pendiente: aprobación de Comunicaciones y Sostenibilidad','Revisa respeto cultural, estereotipos y exactitud de las coberturas.','p');
 return R}
@@ -393,8 +404,20 @@ $('cpi').onclick=()=>cp(`Actúa como revisor de comunicación inclusiva de un ba
 $('apr').onclick=()=>{$('aprm').textContent='Aprobado el '+hora(new Date())+' (simulado, no se guarda).';$('apr').disabled=true}}
 function cp(t,b){const o=b.textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copiado ✔'}).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');b.textContent='Copiado ✔'}catch(e){b.textContent='No se pudo copiar'}a.remove()});setTimeout(()=>b.textContent=o,1800)}
 /* ---------- flujo ---------- */
-let FILE=null,CUES=[];
-function show(f){FILE=f;const p=$('prev');p.hidden=false;p.innerHTML='';const u=URL.createObjectURL(f),el=document.createElement(f.type.startsWith('video')?'video':'img');el.src=u;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}el.alt='Vista previa del material';p.appendChild(el);const c=document.createElement('div');c.className='sub small';c.textContent=f.name+' · '+(f.size/1048576).toFixed(2)+' MB';p.appendChild(c);$('out').innerHTML='<p class="sub small">Listo para evaluar. Pulsa “Evaluar material”.</p>';$('txt').value='';CUES=[]}
+let FILE=null,CUES=[],LNK=null;
+const ytId=u=>{const m=String(u).match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/|v\/))([\w-]{11})/);return m?m[1]:null};
+const tmo=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('tiempo agotado')),ms))]);
+function ytDur(id){return tmo(new Promise((ok,no)=>{const go=()=>{const host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0;width:200px;height:120px';const t=document.createElement('div');host.appendChild(t);document.body.appendChild(host);let pl;const done=(v,e)=>{try{pl.destroy()}catch(_){}host.remove();v>0?ok(v):no(e||new Error('sin duración'))};
+pl=new window.YT.Player(t,{videoId:id,playerVars:{mute:1,playsinline:1},events:{onReady:e=>{let n=0;const iv=setInterval(()=>{const d=e.target.getDuration();n++;if(d>0){clearInterval(iv);done(d)}else if(n===5){try{e.target.mute();e.target.playVideo()}catch(_){}}else if(n>30){clearInterval(iv);done(0)}},200)},onError:()=>done(0,new Error('video no disponible'))}})};
+if(window.YT&&window.YT.Player)go();else{const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{if(prev)prev();go()};const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';sc.onerror=()=>no(new Error('sin conexión con YouTube'));document.head.appendChild(sc)}}),12000)}
+$('ytb').addEventListener('click',async()=>{const u=$('yt').value.trim(),id=ytId(u),inf=$('ytinfo');if(!id){inf.hidden=false;inf.innerHTML='<span class="sub small">El enlace no parece de YouTube. Ejemplos: youtube.com/watch?v=…, youtu.be/… o youtube.com/shorts/…</span>';return}
+FILE=null;CUES=[];$('prev').hidden=true;const short=/\/shorts\//.test(u);LNK={id,url:u,short,vert:short?true:null,dur:0,title:'',author:''};
+inf.hidden=false;inf.innerHTML=`<iframe title="Vista previa del video" src="https://www.youtube-nocookie.com/embed/${id}" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy" style="width:100%;${short?'height:380px':'aspect-ratio:16/9'};border:0;border-radius:12px;background:#000"></iframe><div id="ytm" class="sub small" style="margin-top:6px">Leyendo título y duración…</div>`;
+$('out').innerHTML='<p class="sub small">Enlace listo. Pega la transcripción, confirma los subtítulos y pulsa “Evaluar material”.</p>';
+const meta=[];try{const r=await tmo(fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(u)),6000);if(r.ok){const j=await r.json();LNK.title=j.title||'';LNK.author=j.author_name||'';if(j.width&&j.height&&!short)LNK.vert=j.height>j.width*1.2?true:false;meta.push(esc(LNK.title)+' · '+esc(LNK.author))}}catch(e){}
+try{LNK.dur=await ytDur(id);meta.push(Math.round(LNK.dur)+' s')}catch(e){}
+$('ytm').innerHTML=meta.length?meta.join(' · ')+' <span class="sub">(leído desde YouTube)</span>':'No se pudo leer el título ni la duración desde YouTube (sin conexión o sin permiso). Puedes evaluar igual; esos datos quedarán como pendientes.'});
+function show(f){FILE=f;LNK=null;$('ytinfo').hidden=true;const p=$('prev');p.hidden=false;p.innerHTML='';const u=URL.createObjectURL(f),el=document.createElement(f.type.startsWith('video')?'video':'img');el.src=u;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}el.alt='Vista previa del material';p.appendChild(el);const c=document.createElement('div');c.className='sub small';c.textContent=f.name+' · '+(f.size/1048576).toFixed(2)+' MB';p.appendChild(c);$('out').innerHTML='<p class="sub small">Listo para evaluar. Pulsa “Evaluar material”.</p>';$('txt').value='';CUES=[]}
 $('mf').addEventListener('change',e=>{if(e.target.files[0])show(e.target.files[0])});
 const dz=$('drop');['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('over')}));['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('over')}));dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)show(f)});
 $('srtf').addEventListener('change',async e=>{const f=e.target.files[0];if(f)CUES=parseSRT(await f.text())});
@@ -410,11 +433,12 @@ return new Promise(ok=>cv.toBlob(b=>ok(new File([b],bad?'infografia_con_fallas.p
 $('exI1').addEventListener('click',async()=>{show(await infografia(false));$('vdp').value='Piura'});
 $('exI2').addEventListener('click',async()=>{show(await infografia(true));$('vdp').value='Cusco'});
 $('exV').addEventListener('click',async()=>{try{const r=await fetch('media/prevencion_lluvias.mp4');if(!r.ok)throw 0;show(new File([await r.blob()],'prevencion_lluvias.mp4',{type:'video/mp4'}));$('vdp').value='Piura'}catch(e){$('out').innerHTML='<p class="sub small">No se encontró media/prevencion_lluvias.mp4. Sube el video con el botón de arriba.</p>'}});
-$('run').addEventListener('click',async()=>{if(!FILE&&!$('txt').value.trim()){$('out').innerHTML='<p class="sub small">Primero sube un material o pega su texto.</p>';return}
+$('run').addEventListener('click',async()=>{if(!FILE&&!LNK&&!$('txt').value.trim()){$('out').innerHTML='<p class="sub small">Primero sube un material o pega su texto.</p>';return}
 const btn=$('run');btn.disabled=true;$('out').innerHTML='';const dep=$('vdp').value,adg=$('adg').value,na=$('vna').checked,qu=$('vqu').checked;
 try{let M={name:FILE?FILE.name:'texto pegado',dep,adg,na,qu,kind:'texto',mb:FILE?FILE.size/1048576:0,lh:[],con:[],cover:0,vis:0,cues:CUES,text:'',scenesN:1,cps:[],avgScene:0,bottomText:0};
 if(FILE&&FILE.type.startsWith('image')){M.kind='imagen';setP(.05,'Abriendo la imagen…');const im=new Image();im.src=URL.createObjectURL(FILE);await im.decode();const cv=toCanvas(im,1400);M.w=im.naturalWidth;M.h=im.naturalHeight;setP(.15,'Leyendo el texto (la primera vez tarda unos segundos)…');let lines=[];try{lines=await readText(cv)}catch(e){M.ocrErr=e}
 const pm=pixelMetrics(cv,lines);Object.assign(M,{lh:pm.lh,con:pm.con,cover:pm.coverPct,vis:pm.vis});M.text=lines.map(l=>l.t).join('\n');setP(1,'Listo')}
+else if(!FILE&&LNK){M.kind='youtube';M.name='YouTube: '+(LNK.title||LNK.id);M.dur=LNK.dur;M.vert=LNK.vert;M.cc=$('ytcc').checked;M.na=na;setP(1,'Listo')}
 else if(FILE){M.kind='video';const sc=await scanVideo(FILE,(f,t)=>setP(.05+f*.9,t));Object.assign(M,{dur:sc.dur,w:sc.W,h:sc.H,maxFl:sc.maxFl,scenesN:sc.frames.length});M.frames=sc.frames;M.avgScene=sc.scenes.reduce((a,s)=>a+(s.b-s.a),0)/sc.scenes.length;
 const all=[],seen=new Set();let bot=0;sc.frames.forEach(f=>{if(!f.lines)return;const pm=f.pm;M.lh.push(...pm.lh);M.con.push(...pm.con);M.cover=Math.max(M.cover,pm.coverPct);M.vis+=pm.vis/sc.frames.length;f.lines.forEach(l=>{const k=l.t.toLowerCase();if(!seen.has(k)){seen.add(k);all.push(l.t)}});if(f.lines.some(l=>(l.y0+l.y1)/2>f.cv.height*.55))bot++;const ch=f.lines.reduce((a,l)=>a+l.t.length,0);M.cps.push(ch/Math.max(.5,f.sc.b-f.sc.a))});M.bottomText=bot;M.text=all.join('\n');M.na=na;setP(1,'Listo')}
 if(CUES.length&&M.kind==='video')M.text=CUES.map(c=>c.t).join('\n')+(M.text?'\n'+M.text:'');
